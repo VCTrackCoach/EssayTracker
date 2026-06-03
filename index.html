@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Essay Marking Tracker</title>
+<style>
+/* ============================================================
+   THEME TOKENS  — calm pastel paper aesthetic
+   ============================================================ */
+:root{
+  --paper:#FAF8F4;
+  --paper-2:#F2EFE8;
+  --ink:#2B2A26;
+  --ink-soft:#6E6B62;
+  --ink-faint:#8E8B81;
+
+  /* pastel palette pulled from the balloon reference */
+  --blue:#A9D6E5;  --blue-deep:#3E8FB0;
+  --mint:#B7E4C7;  --mint-deep:#2F7D54;
+  --lemon:#F6EC8F;
+  --blush:#F4BFCD;
+  --lav:#D4BFEC;
+
+  --done-fill:#C6EBD4;
+  --done-ink:#266B45;
+  --started-ring:#3E8FB0;
+  --empty-fill:rgba(255,255,255,.62);
+
+  --shadow:0 1px 2px rgba(43,42,38,.06), 0 6px 18px rgba(43,42,38,.06);
+  --radius:16px;
+
+  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+/* ============================================================
+   BASE LAYOUT
+   ============================================================ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--sans);
+  color:var(--ink);
+  background:
+    radial-gradient(46% 34% at 10% 6%,  rgba(169,214,229,.62), transparent 72%),  /* sky blue */
+    radial-gradient(42% 30% at 90% 8%,  rgba(244,191,205,.58), transparent 72%),  /* blush    */
+    radial-gradient(48% 34% at 92% 84%, rgba(212,191,236,.55), transparent 72%),  /* lavender */
+    radial-gradient(50% 36% at 6% 90%,  rgba(183,228,199,.58), transparent 72%),  /* mint     */
+    radial-gradient(60% 46% at 50% 52%, rgba(246,236,143,.32), transparent 78%),  /* lemon    */
+    #FCFBF8;
+  background-repeat:no-repeat;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{
+  max-width:760px;
+  margin:0 auto;
+  padding:22px 16px calc(150px + env(safe-area-inset-bottom)); /* room for fixed action bar */
+}
+
+/* ============================================================
+   HEADER + PROGRESS SUMMARY
+   ============================================================ */
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+h1{
+  font-family:var(--serif);
+  font-weight:600;
+  font-size:clamp(1.5rem,5.5vw,2.1rem);
+  letter-spacing:-.01em;
+  margin:0 0 8px;
+  line-height:1.1;
+  position:relative;
+}
+h1::after{
+  content:"";display:block;margin-top:7px;height:5px;width:88px;border-radius:99px;
+  background:linear-gradient(90deg,#A9D6E5,#B7E4C7,#F6EC8F,#F4BFCD,#D4BFEC);
+}
+.subtitle{color:var(--ink-soft);font-size:.86rem;margin:0;}
+.gear{
+  flex:0 0 auto;border:1px solid #E2DFD6;background:#fff;color:var(--ink-soft);
+  width:44px;height:44px;border-radius:12px;font-size:1.2rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);
+}
+.gear:active{transform:scale(.96);}
+
+.stats{
+  display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 10px;
+}
+.stat{
+  background:#fff;border:1px solid #EBE8DF;border-radius:12px;
+  padding:9px 13px;box-shadow:var(--shadow);flex:1 1 0;min-width:84px;
+}
+.stat .k{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint);}
+.stat .v{font-size:1.18rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px;}
+.stat .v small{font-size:.8rem;color:var(--ink-soft);font-weight:500;}
+/* per-card pastel tints */
+.stat.s-mint {background:rgba(183,228,199,.45);border-color:rgba(47,125,84,.3);}
+.stat.s-blue {background:rgba(169,214,229,.5); border-color:rgba(62,143,176,.32);}
+.stat.s-lemon{background:rgba(246,236,143,.5); border-color:rgba(176,150,30,.34);}
+.stat.s-lav  {background:rgba(212,191,236,.5); border-color:rgba(140,100,190,.3);}
+.stat.s-mint .v{color:var(--mint-deep);} .stat.s-blue .v{color:var(--blue-deep);}
+
+/* progress bar */
+.bar{height:10px;border-radius:99px;background:var(--paper-2);overflow:hidden;border:1px solid #E7E4DB;}
+.bar > i{
+  display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#A9D6E5,#B7E4C7,#F6EC8F,#F4BFCD,#D4BFEC);
+  transition:width .45s cubic-bezier(.2,.7,.2,1);
+}
+
+/* ============================================================
+   THE 92-BOX GRID  (glanceable "map"; 31 groups of three)
+   ============================================================ */
+.grid{
+  display:flex;flex-wrap:wrap;gap:11px;justify-content:center;
+  margin:20px 0 8px;
+}
+.group{
+  display:inline-flex;gap:4px;padding:4px;border-radius:11px;
+  border:1.5px solid transparent;transition:background .25s,border-color .25s;
+}
+.group.done{background:rgba(183,228,199,.32);border-color:rgba(47,125,84,.22);}
+.group.current{border-color:rgba(62,143,176,.35);background:rgba(169,214,229,.14);}
+
+.box{
+  width:clamp(25px,7.1vw,42px);
+  aspect-ratio:1/1;
+  border-radius:9px;
+  border:1.5px solid #E3E0D7;
+  background:var(--empty-fill);
+  color:var(--ink-faint);
+  font-size:clamp(.62rem,2.1vw,.82rem);
+  font-weight:600;font-variant-numeric:tabular-nums;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;
+  transition:transform .12s, box-shadow .2s, background .2s, border-color .2s, color .2s;
+  position:relative;line-height:1;
+}
+.box .sym{font-size:.85em;margin-left:1px;}
+.box:active{transform:scale(.9);}
+.box:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px;}
+
+.box.completed{
+  background:var(--done-fill);border-color:rgba(47,125,84,.35);
+  color:var(--done-ink);
+}
+.box.started{
+  background:#fff;border-color:var(--started-ring);border-width:2.5px;
+  color:var(--blue-deep);font-weight:700;
+  box-shadow:0 0 0 3px rgba(62,143,176,.16);
+  animation:pulse 1.7s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(62,143,176,.14);}
+  50%{box-shadow:0 0 0 6px rgba(62,143,176,.07);}
+}
+
+/* ============================================================
+   STICKY ACTION BAR  (primary loop lives here, thumb-reachable)
+   ============================================================ */
+.actions{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:rgba(250,248,244,.92);backdrop-filter:blur(10px);
+  border-top:1px solid #E7E3DA;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+.actions-inner{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:8px;}
+.now{font-size:.82rem;color:var(--ink-soft);text-align:center;}
+.now b{color:var(--ink);font-weight:600;}
+
+.btn{
+  font-family:var(--sans);font-size:1rem;font-weight:600;
+  border:none;border-radius:13px;padding:14px 16px;cursor:pointer;
+  transition:transform .1s, box-shadow .2s, background .2s, opacity .2s;
+}
+.btn:active{transform:translateY(1px) scale(.99);}
+.btn:disabled{opacity:.4;cursor:default;}
+.btn-primary{
+  background:linear-gradient(180deg,#3E97BC,#2C7DA0);color:#fff;
+  font-size:1.08rem;padding:16px;box-shadow:0 6px 16px rgba(44,125,160,.28);
+  letter-spacing:.01em;
+}
+.btn-row{display:flex;gap:8px;}
+.btn-row .btn{flex:1;background:#fff;color:var(--ink);border:1px solid #E2DFD6;font-size:.92rem;padding:11px 8px;box-shadow:var(--shadow);}
+.btn-row .btn.undo{flex:0 0 auto;min-width:84px;}
+.btn:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px;}
+
+.saved{
+  text-align:center;font-size:.74rem;color:var(--mint-deep);
+  height:14px;opacity:0;transition:opacity .3s;
+}
+.saved.show{opacity:1;}
+
+/* ============================================================
+   MODALS  (settings/backup + generic confirm)
+   ============================================================ */
+.overlay{
+  position:fixed;inset:0;z-index:200;background:rgba(43,42,38,.34);
+  display:none;align-items:center;justify-content:center;padding:18px;
+  backdrop-filter:blur(2px);
+}
+.overlay.open{display:flex;}
+.sheet{
+  background:var(--paper);border-radius:20px;max-width:440px;width:100%;
+  max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25);
+  border:1px solid #ECE8DF;
+}
+.sheet h2{font-family:var(--serif);font-weight:600;margin:0 0 4px;font-size:1.3rem;}
+.sheet h3{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-faint);margin:20px 0 8px;}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #EEEAE1;}
+.row:last-child{border-bottom:none;}
+.row label{font-size:.95rem;}
+
+/* toggle switch */
+.switch{position:relative;width:46px;height:27px;flex:0 0 auto;}
+.switch input{opacity:0;width:0;height:0;}
+.switch .track{position:absolute;inset:0;background:#D8D4CA;border-radius:99px;transition:.2s;}
+.switch .track::before{content:"";position:absolute;height:21px;width:21px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.switch input:checked + .track{background:var(--mint-deep);}
+.switch input:checked + .track::before{transform:translateX(19px);}
+.switch input:focus-visible + .track{outline:3px solid var(--blue-deep);outline-offset:2px;}
+
+.mbtn{width:100%;text-align:left;background:#fff;border:1px solid #E2DFD6;border-radius:12px;padding:13px 14px;font-size:.95rem;font-weight:500;margin-top:8px;cursor:pointer;box-shadow:var(--shadow);}
+.mbtn:active{transform:scale(.99);}
+.mbtn.danger{color:#B23B3B;border-color:#EAC9C9;}
+textarea{width:100%;min-height:74px;border:1px solid #E2DFD6;border-radius:12px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;margin-top:8px;resize:vertical;background:#fff;}
+.hint{font-size:.78rem;color:var(--ink-soft);margin:6px 0 0;line-height:1.4;}
+.close{margin-top:18px;width:100%;background:var(--ink);color:#fff;border:none;border-radius:12px;padding:13px;font-size:.95rem;font-weight:600;cursor:pointer;}
+
+/* generic confirm */
+.confirm-card{max-width:340px;text-align:center;}
+.confirm-card p{font-size:.98rem;line-height:1.45;margin:6px 0 18px;}
+.confirm-btns{display:flex;gap:10px;}
+.confirm-btns .btn{flex:1;}
+.btn-cancel{background:#fff;border:1px solid #E2DFD6;color:var(--ink);}
+.btn-danger{background:#C24B4B;color:#fff;}
+
+/* ============================================================
+   CELEBRATION  (pastel balloons — non-blocking, auto-dismiss)
+   ============================================================ */
+.celebration{position:fixed;inset:0;z-index:9999;pointer-events:none;overflow:hidden;}
+.balloon-wrap{position:absolute;bottom:-16vh;will-change:transform;animation:rise var(--dur) cubic-bezier(.35,.1,.5,1) forwards;}
+.balloon{
+  width:var(--size);height:calc(var(--size)*1.18);background:
+    radial-gradient(circle at 32% 26%, rgba(255,255,255,.9), rgba(255,255,255,0) 40%),
+    var(--c);
+  border-radius:50% 50% 48% 48% / 46% 46% 56% 56%;
+  position:relative;animation:sway var(--sway) ease-in-out infinite alternate;
+  box-shadow:inset -4px -7px 12px rgba(0,0,0,.07);
+}
+.balloon::after{content:"";position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
+  border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--c);}
+.balloon::before{content:"";position:absolute;top:calc(100% + 5px);left:50%;width:1px;height:46px;
+  background:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,0));transform:translateX(-50%) rotate(4deg);transform-origin:top;}
+@keyframes rise{from{transform:translateY(0)}to{transform:translateY(-135vh)}}
+@keyframes sway{from{margin-left:-13px}to{margin-left:13px}}
+
+.finale-msg{
+  position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);
+  font-family:var(--serif);font-size:clamp(1.4rem,6vw,2.2rem);font-weight:600;color:var(--mint-deep);
+  background:rgba(250,248,244,.86);padding:14px 26px;border-radius:18px;
+  box-shadow:0 12px 40px rgba(0,0,0,.18);text-align:center;z-index:10000;pointer-events:none;
+  animation:popMsg 2.8s ease forwards;
+}
+@keyframes popMsg{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}
+  12%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}
+  22%{transform:translate(-50%,-50%) scale(1)}
+  80%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-52%) scale(1)}
+}
+
+/* respect reduced-motion */
+@media (prefers-reduced-motion: reduce){
+  .box.started{animation:none;}
+  .balloon{animation:none;}
+}
+
+/* screen-reader-only live region */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Essay Marking Tracker</h1>
+      <p class="subtitle">92 essays · complete three, start the next</p>
+    </div>
+    <button class="gear" id="gearBtn" aria-label="Settings and backup">⚙</button>
+  </header>
+
+  <!-- progress summary -->
+  <div class="stats">
+    <div class="stat s-mint"><div class="k">Completed</div><div class="v"><span id="sCompleted">0</span><small>/92</small></div></div>
+    <div class="stat s-blue"><div class="k">Started</div><div class="v" id="sStarted">—</div></div>
+    <div class="stat s-lemon"><div class="k">Remaining</div><div class="v" id="sRemaining">92</div></div>
+    <div class="stat s-lav"><div class="k">Batch</div><div class="v" id="sBatch">1<small>/31</small></div></div>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+
+  <!-- the 92-box map (built by JS) -->
+  <div class="grid" id="grid" role="group" aria-label="Essay status grid, 92 essays"></div>
+</div>
+
+<!-- sticky action bar -->
+<div class="actions">
+  <div class="actions-inner">
+    <div class="now" id="nowLabel">No essay started yet</div>
+    <button class="btn btn-primary" id="primaryBtn">Start Next Essay</button>
+    <div class="btn-row">
+      <button class="btn" id="completeBtn">Complete current</button>
+      <button class="btn" id="startBtn">Start next</button>
+      <button class="btn undo" id="undoBtn">↶ Undo</button>
+    </div>
+    <div class="saved" id="savedMsg">Progress saved</div>
+  </div>
+</div>
+
+<!-- settings + backup sheet -->
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Settings and backup">
+    <h2>Settings &amp; backup</h2>
+    <p class="hint">Your progress saves automatically as you mark. The options below are for rewards and for keeping a copy of your progress.</p>
+
+    <h3>Rewards</h3>
+    <div class="row"><label for="tgSound">Sound (chime)</label><span class="switch"><input type="checkbox" id="tgSound" checked><span class="track"></span></span></div>
+    <div class="row"><label for="tgHaptics">Haptics (vibration)</label><span class="switch"><input type="checkbox" id="tgHaptics" checked><span class="track"></span></span></div>
+    <div class="row"><label for="tgAnim">Balloon animation</label><span class="switch"><input type="checkbox" id="tgAnim" checked><span class="track"></span></span></div>
+
+    <h3>Backup to Google Sheets</h3>
+    <button class="mbtn" id="csvBtn">⬇  Download CSV (open in Sheets)</button>
+    <button class="mbtn" id="copyBtn">📋  Copy backup to clipboard</button>
+    <p class="hint">Paste the copy into Notes or email it to yourself. To recover later, paste it below and tap Restore.</p>
+
+    <h3>Restore from backup</h3>
+    <textarea id="restoreBox" placeholder="Paste a copied backup here…" aria-label="Paste backup to restore"></textarea>
+    <button class="mbtn" id="restoreBtn">↩  Restore progress</button>
+
+    <h3>Danger zone</h3>
+    <button class="mbtn danger" id="resetBtn">Reset all progress</button>
+
+    <button class="close" id="closeSettings">Done</button>
+  </div>
+</div>
+
+<!-- generic confirm dialog -->
+<div class="overlay" id="confirmOverlay">
+  <div class="sheet confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+    <p id="confirmText">Are you sure?</p>
+    <div class="confirm-btns">
+      <button class="btn btn-cancel" id="confirmCancel">Cancel</button>
+      <button class="btn btn-danger" id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- live region for screen readers -->
+<div class="sr-only" aria-live="polite" id="live"></div>
+
+<script>
+/* ============================================================
+   STATE MODEL
+   "started" is a single movable cursor (state.current).
+   An essay is rendered: completed -> started (it's the cursor & not done) -> empty.
+   Moving the cursor is frictionless; only UN-completing is guarded.
+   ============================================================ */
+const TOTAL = 92, GROUP = 3, GROUPS = Math.ceil(TOTAL/GROUP); // 31 (30 full + 1 of two)
+const KEY = "essayTrackerState.v1";
+
+let state = {
+  completed: Array(TOTAL).fill(false), // index 0 = essay 1
+  current: null,                       // essay number 1..92, or null
+  celebrated: [],                      // milestones already rewarded: 3,6,...,90 and "done"
+  settings: { sound:true, haptics:true, animation:true }
+};
+let undoStack = []; // snapshots of {completed,current,celebrated}; cap 20
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const completedCount = () => state.completed.reduce((a,b)=>a+(b?1:0),0);
+const essayState = n => state.completed[n-1] ? "completed" : (n===state.current ? "started" : "empty");
+const batchOf = n => Math.ceil(n/GROUP);
+function firstIncomplete(){ for(let i=1;i<=TOTAL;i++) if(!state.completed[i-1]) return i; return null; }
+function nextIncompleteAfter(n){
+  for(let i=n+1;i<=TOTAL;i++) if(!state.completed[i-1]) return i; // prefer the next one in sequence
+  return firstIncomplete(); // otherwise wrap to earliest gap
+}
+
+/* ============================================================
+   ACTIONS  (each snapshots for undo, mutates, then commits)
+   ============================================================ */
+function snapshot(){
+  undoStack.push(JSON.stringify({completed:state.completed,current:state.current,celebrated:state.celebrated}));
+  if(undoStack.length>20) undoStack.shift();
+}
+function commit(){ save(); render(); checkFinale(); }
+
+/* set the cursor onto essay n -> this is a "start" event */
+function startEssay(n){
+  state.current = n;
+  announce("Essay "+n+" started");
+  maybeMilestone();      // celebrate if we just finished a group of three
+}
+function startNext(){
+  initAudio();
+  const target = nextIncompleteAfter(state.current==null ? 0 : state.current);
+  if(target==null){ commit(); return; }
+  snapshot();
+  startEssay(target);
+  commit();
+}
+function completeCurrent(){
+  initAudio();
+  if(state.current==null) return;
+  snapshot();
+  state.completed[state.current-1] = true;
+  state.current = null;               // completing alone is NOT a start -> no celebration here
+  commit();
+}
+function completeAndStartNext(){
+  initAudio();
+  if(state.current==null){ startNext(); return; } // nothing started -> just start the next gap
+  snapshot();
+  const done = state.current;
+  state.completed[done-1] = true;
+  const nx = nextIncompleteAfter(done);
+  if(nx==null){ state.current = null; }            // everything done -> finale handled in commit()
+  else { startEssay(nx); }                          // reward fires here if count is now a multiple of 3
+  commit();
+}
+function undo(){
+  if(!undoStack.length) return;
+  const prev = JSON.parse(undoStack.pop());
+  state.completed = prev.completed; state.current = prev.current; state.celebrated = prev.celebrated;
+  save(); render(); // do not re-trigger finale on undo
+}
+
+/* tap a box: empty -> started -> completed -> (confirm) -> empty */
+function tapBox(n){
+  initAudio();
+  const s = essayState(n);
+  if(s==="empty"){
+    snapshot(); startEssay(n); commit();
+  } else if(s==="started"){
+    snapshot(); state.completed[n-1]=true; state.current=null; commit();
+  } else { // completed -> guard the un-complete
+    askConfirm("Mark Essay "+n+" as not done?", ()=>{
+      snapshot();
+      state.completed[n-1]=false;
+      // drop the milestone flag for this count so it can celebrate again if re-reached
+      state.celebrated = state.celebrated.filter(m => m==="done" ? false : m <= completedCount());
+      commit();
+    });
+  }
+}
+
+/* ============================================================
+   CELEBRATION TRIGGERS
+   Milestone (group of three) fires on a START event, once each.
+   Finale fires when all 92 are completed, on any action.
+   ============================================================ */
+function maybeMilestone(){
+  const c = completedCount();
+  if(c>0 && c<TOTAL && c%3===0 && !state.celebrated.includes(c)){
+    state.celebrated.push(c);
+    celebrate(c%30===0 ? "big" : "normal");   // bigger reward at 30 / 60 / 90
+    announce("Batch complete — "+c+" essays done");
+  }
+}
+function checkFinale(){
+  if(completedCount()===TOTAL && !state.celebrated.includes("done")){
+    state.celebrated.push("done"); save();
+    celebrate("finale");
+    announce("All 92 essays complete");
+  }
+}
+
+/* ============================================================
+   AUDIO  (Web Audio API; created only inside a user gesture)
+   ============================================================ */
+let audioCtx = null;
+function initAudio(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+  }catch(e){}
+}
+function note(freq,start,dur,peak){
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type="sine"; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,start);
+  g.gain.linearRampToValueAtTime(peak,start+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(start); o.stop(start+dur+0.03);
+}
+function playChime(level){
+  if(!state.settings.sound || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  if(level==="finale"){
+    [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>note(f,t+i*0.085,0.30,0.20));
+    note(1567.98,t+0.46,0.5,0.16);
+  } else if(level==="big"){
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>note(f,t+i*0.08,0.24,0.20));
+  } else {
+    [523.25,659.25,783.99].forEach((f,i)=>note(f,t+i*0.085,0.22,0.18));
+  }
+}
+
+/* ---------- haptics (no-op on iOS Safari, which lacks the Vibration API) ---------- */
+function vibrate(level){
+  if(!state.settings.haptics || !navigator.vibrate) return;
+  navigator.vibrate(level==="finale"?[40,30,40,30,70] : level==="big"?[25,40,30] : 30);
+}
+
+/* ---------- balloons ---------- */
+const PALETTE = ["#A9D6E5","#B7E4C7","#F6EC8F","#F4BFCD","#D4BFEC","#C9E9F2","#CBEFD6"];
+function spawnBalloons(level){
+  if(!state.settings.animation) return;
+  const n = level==="finale"?56 : level==="big"?30 : 14;
+  const layer=document.createElement("div"); layer.className="celebration";
+  for(let i=0;i<n;i++){
+    const wrap=document.createElement("div"); wrap.className="balloon-wrap";
+    const size = 26 + Math.random()*26;
+    wrap.style.left = (Math.random()*100)+"%";
+    wrap.style.setProperty("--dur",(2.4+Math.random()*1.1)+"s");
+    wrap.style.animationDelay = (Math.random()*0.5)+"s";
+    const b=document.createElement("div"); b.className="balloon";
+    b.style.setProperty("--c",PALETTE[(Math.random()*PALETTE.length)|0]);
+    b.style.setProperty("--size",size+"px");
+    b.style.setProperty("--sway",(2+Math.random()*1.6)+"s");
+    wrap.appendChild(b); layer.appendChild(wrap);
+  }
+  if(level==="finale"){
+    const msg=document.createElement("div"); msg.className="finale-msg";
+    msg.textContent="🎈  All 92 marked!  🎈"; layer.appendChild(msg);
+  }
+  document.body.appendChild(layer);
+  setTimeout(()=>layer.remove(), 3800); // auto-dismiss; never blocks input (pointer-events:none)
+}
+function celebrate(level){ vibrate(level); playChime(level); spawnBalloons(level); }
+
+/* ============================================================
+   PERSISTENCE  (localStorage; wrapped so a blocked/preview
+   context fails quietly instead of breaking the app)
+   ============================================================ */
+let savedTimer=null;
+function save(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify(state));
+    flashSaved();
+  }catch(e){ /* storage unavailable (e.g. in-chat preview) */ }
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY); if(!raw) return;
+    const d=JSON.parse(raw);
+    if(Array.isArray(d.completed) && d.completed.length===TOTAL) state.completed=d.completed.map(Boolean);
+    state.current = (typeof d.current==="number") ? d.current : null;
+    state.celebrated = Array.isArray(d.celebrated) ? d.celebrated : [];
+    if(d.settings) state.settings = Object.assign(state.settings, d.settings);
+  }catch(e){}
+}
+function flashSaved(){
+  const el=$("savedMsg"); el.classList.add("show");
+  clearTimeout(savedTimer);
+  savedTimer=setTimeout(()=>el.classList.remove("show"),1100);
+}
+
+/* ============================================================
+   CSV  (single round-trippable format — view in Sheets + restore)
+   ============================================================ */
+function toCSV(){
+  const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+  const rows=["Essay,State"];
+  for(let i=1;i<=TOTAL;i++) rows.push(i+","+cap(essayState(i)));
+  return rows.join("\n");
+}
+function downloadCSV(){
+  const blob=new Blob([toCSV()],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="essay-progress.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function copyBackup(){
+  const text=toCSV();
+  const done=()=>{ const b=$("copyBtn"); const t=b.textContent; b.textContent="✅  Copied!"; setTimeout(()=>b.textContent=t,1400); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));
+  } else fallbackCopy(text,done);
+}
+function fallbackCopy(text,done){
+  const ta=$("restoreBox"); ta.value=text; ta.focus(); ta.select();
+  try{ document.execCommand("copy"); done(); }
+  catch(e){ alert("Couldn't auto-copy. The backup is in the restore box — long-press to copy it."); }
+}
+function restoreFromText(){
+  const text=$("restoreBox").value.trim();
+  if(!text){ alert("Paste a backup into the box first."); return; }
+  askConfirm("Replace your current progress with the pasted backup?", ()=>{
+    const newDone=Array(TOTAL).fill(false); let newCurrent=null;
+    text.split(/\r?\n/).forEach(line=>{
+      if(!line || /^essay\s*,/i.test(line)) return;
+      const parts=line.split(",");
+      const num=parseInt(parts[0],10), st=(parts[1]||"").trim().toLowerCase();
+      if(num>=1 && num<=TOTAL){
+        if(st==="completed") newDone[num-1]=true;
+        else if(st==="started") newCurrent=num;
+      }
+    });
+    snapshot();
+    state.completed=newDone; state.current=newCurrent;
+    // pre-mark passed milestones so restoring doesn't fire a surprise celebration
+    const c=newDone.reduce((a,b)=>a+(b?1:0),0);
+    state.celebrated=[]; for(let m=3;m<=c;m+=3) state.celebrated.push(m);
+    if(c===TOTAL) state.celebrated.push("done");
+    $("restoreBox").value="";
+    commit();
+    closeOverlay("settingsOverlay");
+    announce("Progress restored");
+  });
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function buildGrid(){
+  const grid=$("grid"); grid.innerHTML="";
+  for(let g=0; g<GROUPS; g++){
+    const groupEl=document.createElement("div"); groupEl.className="group"; groupEl.dataset.group=g;
+    for(let k=0;k<GROUP;k++){
+      const n=g*GROUP+k+1; if(n>TOTAL) break;
+      const box=document.createElement("div");
+      box.className="box"; box.dataset.n=n;
+      box.setAttribute("role","button"); box.setAttribute("tabindex","0");
+      box.addEventListener("click",()=>tapBox(n));
+      box.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); tapBox(n);} });
+      groupEl.appendChild(box);
+    }
+    grid.appendChild(groupEl);
+  }
+}
+function render(){
+  const done=completedCount();
+  // boxes
+  document.querySelectorAll(".box").forEach(box=>{
+    const n=+box.dataset.n, s=essayState(n);
+    box.className="box "+s;
+    const sym = s==="completed" ? '<span class="sym">✓</span>' : s==="started" ? '<span class="sym">▶</span>' : "";
+    box.innerHTML = n + sym;
+    box.setAttribute("aria-label","Essay "+n+", "+(s==="empty"?"not started":s));
+  });
+  // group states
+  document.querySelectorAll(".group").forEach(gEl=>{
+    const g=+gEl.dataset.group; let all=true, has=false;
+    for(let k=0;k<GROUP;k++){ const n=g*GROUP+k+1; if(n>TOTAL) break; has=true; if(!state.completed[n-1]) all=false; }
+    gEl.classList.toggle("done", has&&all);
+    gEl.classList.toggle("current", state.current!=null && batchOf(state.current)===g+1);
+  });
+  // summary
+  $("sCompleted").textContent=done;
+  $("sStarted").textContent = state.current!=null ? ("#"+state.current) : "—";
+  $("sRemaining").textContent = TOTAL-done;
+  const cb = state.current!=null ? batchOf(state.current) : (firstIncomplete()? batchOf(firstIncomplete()) : GROUPS);
+  $("sBatch").innerHTML = cb+'<small>/'+GROUPS+'</small>';
+  $("barFill").style.width = (done/TOTAL*100)+"%";
+  // action bar
+  const allDone = done===TOTAL;
+  $("nowLabel").innerHTML = allDone ? "All essays marked 🎉"
+      : state.current!=null ? 'Currently on <b>Essay '+state.current+'</b>'
+      : 'No essay started yet';
+  const p=$("primaryBtn");
+  p.textContent = allDone ? "All done 🎉" : (state.current!=null ? "Complete & Start Next" : "Start Next Essay");
+  p.disabled = allDone;
+  $("completeBtn").disabled = state.current==null;
+  $("startBtn").disabled = allDone;
+  $("undoBtn").disabled = undoStack.length===0;
+}
+
+/* ============================================================
+   MODAL / CONFIRM HELPERS
+   ============================================================ */
+function openOverlay(id){ $(id).classList.add("open"); }
+function closeOverlay(id){ $(id).classList.remove("open"); }
+let confirmAction=null;
+function askConfirm(msg,onOk){
+  $("confirmText").textContent=msg; confirmAction=onOk;
+  openOverlay("confirmOverlay"); $("confirmOk").focus();
+}
+function announce(msg){ const l=$("live"); l.textContent=""; setTimeout(()=>l.textContent=msg,30); }
+
+/* ============================================================
+   WIRING
+   ============================================================ */
+$("primaryBtn").addEventListener("click", completeAndStartNext);
+$("completeBtn").addEventListener("click", completeCurrent);
+$("startBtn").addEventListener("click", startNext);
+$("undoBtn").addEventListener("click", undo);
+
+$("gearBtn").addEventListener("click", ()=>{ initAudio(); openOverlay("settingsOverlay"); });
+$("closeSettings").addEventListener("click", ()=>closeOverlay("settingsOverlay"));
+$("csvBtn").addEventListener("click", downloadCSV);
+$("copyBtn").addEventListener("click", copyBackup);
+$("restoreBtn").addEventListener("click", restoreFromText);
+$("resetBtn").addEventListener("click", ()=>{
+  askConfirm("Reset ALL progress? This clears every essay.", ()=>{
+    snapshot(); state.completed=Array(TOTAL).fill(false); state.current=null; state.celebrated=[];
+    commit(); closeOverlay("settingsOverlay"); announce("All progress reset");
+  });
+});
+
+/* settings toggles */
+function bindToggle(id,key){
+  const el=$(id); el.checked=state.settings[key];
+  el.addEventListener("change",()=>{ initAudio(); state.settings[key]=el.checked; save(); });
+}
+
+/* confirm dialog buttons */
+$("confirmCancel").addEventListener("click", ()=>{ confirmAction=null; closeOverlay("confirmOverlay"); });
+$("confirmOk").addEventListener("click", ()=>{ const a=confirmAction; confirmAction=null; closeOverlay("confirmOverlay"); if(a) a(); });
+
+/* tap dark area / Esc to dismiss overlays */
+[["settingsOverlay"],["confirmOverlay"]].forEach(([id])=>{
+  $(id).addEventListener("click",e=>{ if(e.target===$(id)) closeOverlay(id); });
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeOverlay("settingsOverlay"); closeOverlay("confirmOverlay"); } });
+
+/* create audio on the very first interaction anywhere (iOS unlock) */
+document.addEventListener("pointerdown", initAudio, {once:true});
+
+/* ---------- boot ---------- */
+load();
+buildGrid();
+bindToggle("tgSound","sound"); bindToggle("tgHaptics","haptics"); bindToggle("tgAnim","animation");
+render();
+</script>
+</body>
+</html>
